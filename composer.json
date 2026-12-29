@@ -1,0 +1,19 @@
+{
+    "name": "campus-france-pay/benin",
+    "description": "Campus France Pay — plateforme de paiement en ligne des frais d'inscription Campus France Bénin via FedaPay (Mobile Money).",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.1",
+        "fedapay/fedapay-php": "^0.4.9",
+        "phpmailer/phpmailer": "^7.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "CampusFrancePay\\": "src/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true
+    }
+}
