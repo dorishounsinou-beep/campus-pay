@@ -153,6 +153,30 @@ Puis ouvrir <http://localhost:8000>.
 - Ou copier le projet dans `htdocs/` et configurer `APP_URL=http://localhost/campus-pay/public`.
 - Le fichier `public/.htaccess` désactive le listage des répertoires et ajoute quelques en-têtes de sécurité.
 
+### 3.6 Déploiement sur InfinityFree (hébergement gratuit, indépendant du PC)
+
+Pour obtenir un lien public HTTPS permanent **sans laisser le PC allumé**, le site peut être hébergé gratuitement sur **InfinityFree** (PHP 8.4 / MariaDB, sous-domaine gratuit avec SSL automatique, sans carte bancaire). Cette offre convient à une vitrine, à la recette ou au mode local ; elle n'est pas recommandée pour encaisser de vrais paiements (voir les limites ci-dessous).
+
+**Limites à connaître :**
+- la racine web est obligatoirement `htdocs/` : tout le projet y est déposé, et le `.htaccess` racine bloque l'accès web à `.env`, `src/`, `vendor/`, `storage/`, `scripts/`, `database/` puis redirige vers `public/` ;
+- pas de SSH, de Composer ni de cron : les dépendances `vendor/` sont incluses dans l'archive de déploiement ;
+- le système de sécurité de l'hébergement gratuit exige JavaScript et cookies pour les visiteurs : les **webhooks et appels serveur-à-serveur sont bloqués** (dont le webhook FedaPay). La navigation navigateur et le mode local fonctionnent ; pour des paiements FedaPay réels, utiliser un hébergement payant ou un VPS ;
+- 50 000 hits/jour ; suspension possible après 30 jours sans trafic ; SMTP sortant autorisé uniquement sur le port 587 en STARTTLS ; la fonction `mail()` de PHP n'est pas fiable.
+
+**Procédure :**
+1. Créer un compte sur [dash.infinityfree.com/register](https://dash.infinityfree.com/register), puis un compte d'hébergement avec un sous-domaine gratuit (par exemple `campusfrancepay.rf.gd`). Le SSL est automatique sur les sous-domaines gratuits : utiliser l'URL en `https://`.
+2. Dans le panneau de contrôle : sélectionner PHP 8.4 (ou 8.1+), créer une base MySQL et noter `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` (port `3306`).
+3. Construire l'archive de déploiement :
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File deploy\build-infinityfree.ps1
+   ```
+   Envoyer le ZIP dans `htdocs/` (gestionnaire de fichiers ou FTP) puis l'extraire. Vérifier que `htdocs/.htaccess` et `htdocs/public/index.php` existent.
+4. Créer `htdocs/.env` à partir de `.env.example` avec : `APP_URL=https://votre-sous-domaine...`, `APP_ENV=production`, `APP_DEBUG=false`, un `APP_SECRET` aléatoire long, les identifiants MySQL, `PAYMENT_MODE=local`, `MAIL_MAILER=log` (ou SMTP port 587 plus tard).
+5. Créer les tables : dans phpMyAdmin, importer `database/schema.sql`. Se connecter avec `admin@campuspay.bj` / `Admin@1234`, **puis changer immédiatement le mot de passe** via « Changer mon mot de passe » (le mot de passe par défaut ne doit jamais rester en ligne).
+6. Tester : page d'accueil, inscription/connexion candidat, paiement local, facture, espace admin et `/admin/verification.php`. Vérifier que `https://votre-sous-domaine.../.env` renvoie bien 403 ou 404.
+
+> Sur InfinityFree, `.env` se trouve dans `htdocs/` uniquement parce que les fichiers déposés hors de `htdocs/` sont supprimés automatiquement ; le `.htaccess` racine interdit son accès depuis le navigateur. Ne jamais versionner `.env` ni les fichiers SQL de déploiement contenant des comptes.
+
 ---
 
 ## 4. Comptes et scripts
@@ -265,7 +289,7 @@ MAIL_FROM_NAME="Campus France Pay"
 - Utiliser des mots de passe administrateur forts et uniques ; ne pas conserver `Admin@1234` en production.
 - Générer un `APP_SECRET` aléatoire long (par exemple `php -r "echo bin2hex(random_bytes(32));"`).
 - En production : `APP_ENV=production`, `APP_DEBUG=false`, HTTPS actif, en-têtes de sécurité du `.htaccess` (ou équivalent Nginx), `MAIL_MAILER=smtp` avec un compte d'envoi dédié.
-- Restreindre l'accès au dossier `public/` uniquement (racine web) ; les dossiers `src/`, `database/`, `scripts/`, `storage/`, `vendor/` et le fichier `.env` restent hors du web.
+- Restreindre l'accès au dossier `public/` uniquement (racine web) ; les dossiers `src/`, `database/`, `scripts/`, `storage/`, `vendor/` et le fichier `.env` restent hors du web. Sur un hébergement mutualisé où la racine est `htdocs/` (InfinityFree), utiliser le `.htaccess` de `deploy/infinityfree/` qui bloque ces fichiers et redirige vers `public/`.
 - Sauvegarder régulièrement la base de données `campus_pay`.
 - Vérifier les logs PHP, les logs de webhooks FedaPay et la boîte d'envoi SMTP après la mise en production.
 
@@ -280,6 +304,10 @@ campus-pay/
 ├── README.md
 ├── database/
 │   └── schema.sql                 # Tables + paramètres + compte admin par défaut
+├── deploy/
+│   ├── infinityfree/
+│   │   └── htaccess               # .htaccess racine pour htdocs/ (InfinityFree)
+│   └── build-infinityfree.ps1     # Construit l'archive ZIP de déploiement
 ├── docs/
 │   └── apercus/                   # Captures mobile et desktop des pages principales
 ├── public/                        # Racine web (DocumentRoot)

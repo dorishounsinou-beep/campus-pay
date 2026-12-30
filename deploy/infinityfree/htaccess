@@ -1,0 +1,23 @@
+# ---------------------------------------------------------------------------
+# Campus France Pay - InfinityFree (a placer dans htdocs sous le nom .htaccess)
+#
+# Sur InfinityFree, la racine web est toujours le dossier htdocs/ et les
+# fichiers places ailleurs sont supprimes. On depose donc tout le projet dans
+# htdocs/ puis ce fichier :
+#   - bloque l'acces web aux fichiers et dossiers internes ;
+#   - redirige toutes les autres requetes vers public/.
+# ---------------------------------------------------------------------------
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Fichiers et dossiers sensibles : acces web interdit
+    RewriteRule ^(?:\.env(?:\..*)?|\.git(?:/.*)?|vendor(?:/.*)?|src(?:/.*)?|storage(?:/.*)?|scripts(?:/.*)?|database(?:/.*)?|deploy(?:/.*)?|docs(?:/.*)?|composer\.(?:json|lock)|README\.md)$ - [F,L,NC]
+
+    # Toutes les autres requetes sont servies depuis public/
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
