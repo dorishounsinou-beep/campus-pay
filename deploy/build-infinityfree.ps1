@@ -47,14 +47,35 @@ if (Test-Path $OutputZip) {
     Remove-Item -Path $OutputZip -Force
 }
 
-# Compress-Archive avec '*', puis verification que les fichiers caches
-# (comme .htaccess et .env.example) sont bien dans l'archive.
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $OutputZip
-
+# Construire le ZIP manuellement : sur Windows PowerShell 5.1, Compress-Archive
+# et ZipFile.CreateFromDirectory ecrivent des separateurs '\' dans les noms
+# d'entrees ZIP, ce que les extracteurs en ligne (InfinityFree) ne gerent pas.
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [System.IO.Compression.ZipFile]::Open($OutputZip, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    Get-ChildItem -LiteralPath $stage -Recurse -Force | ForEach-Object {
+        $relatif = $_.FullName.Substring($stage.Length).TrimStart('\', '/').Replace('\', '/')
+        if ($_.PSIsContainer) {
+            if (-not (Get-ChildItem -LiteralPath $_.FullName -Force | Select-Object -First 1)) {
+                $zip.CreateEntry($relatif + '/') | Out-Null
+            }
+        } else {
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $zip,
+                $_.FullName,
+                $relatif,
+                [System.IO.Compression.CompressionLevel]::Optimal
+            ) | Out-Null
+        }
+    }
+} finally {
+    $zip.Dispose()
+}
+
 $archive = [System.IO.Compression.ZipFile]::OpenRead($OutputZip)
 try {
-    $entries = $archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') }
+    $entries = @($archive.Entries | ForEach-Object { $_.FullName })
     foreach ($requis in @('.htaccess', '.env.example', 'public/index.php', 'vendor/autoload.php')) {
         if ($entries -notcontains $requis) {
             throw "Fichier manquant dans l'archive : $requis"
@@ -62,6 +83,9 @@ try {
     }
     if ($entries -contains '.env') {
         throw "L'archive ne doit pas contenir le fichier .env"
+    }
+    if (($entries | Where-Object { $_ -match '\\' }).Count -gt 0) {
+        throw "L'archive contient des separateurs Windows (\\), incompatible avec l'extracteur en ligne."
     }
     $nbFichiers = ($entries | Where-Object { $_ -notmatch '/$' }).Count
 } finally {
